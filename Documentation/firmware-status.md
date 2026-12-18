@@ -1,83 +1,50 @@
-# Firmware Status — STM32 Smart Digital Safe Locker
+# Project Status — STM32 Smart Digital Safe Locker
 
-## Controller and development environment
+**Portfolio status: archived prototype.** This document records the work and the verification limits described in the final project handover. The project is not being continued.
+
+## Platform
 
 - MCU: STM32F103C8T6 Blue Pill
-- IDE/configuration: STM32CubeIDE and STM32CubeMX
-- Firmware: STM32 HAL / Embedded C
-- LCD: 16×2 I2C LCD, address recorded as `0x4E`
-- Input: five individual push buttons
-- Actuator: servo motor
-- Wireless module: HC-05 planned
+- IDE: STM32CubeIDE
+- Configuration: STM32CubeMX
+- Language: Embedded C with STM32 HAL
 
-## Reported hardware tests
+## Implemented design material
 
-- LCD display: tested.
-- Five-button input: tested.
-- Green LED: tested.
-- Red LED: tested.
+- Five individual push-button password interface.
+- 16×2 I2C LCD driver split into `lcd_i2c.h` and `lcd_i2c.c`.
+- Password-entry logic intended to remain in `main.c`.
+- Default password in the draft: `1234`.
+- Green LED access indication.
+- Red LED and buzzer wrong-password indication.
+- Servo control using TIM3_CH2 PWM on PA7.
+- Three-incorrect-attempt lockout until reset in the described draft.
+- No Bluetooth in this version.
+- ADC was discussed but not integrated.
 
-The handover describes these as four successfully tested hardware components. Buzzer, servo PWM, HC-05, and admin-button/EXTI remain unconfirmed.
+## Hardware tests reported
 
-## Input behaviour
+The project handover reports LCD, button-input, and LED peripheral testing during development. Hardware demonstration videos are available from the project work.
 
-The five individual buttons are not a matrix keypad:
-- Button 1 → digit 1
-- Button 2 → digit 2
-- Button 3 → digit 3
-- Button 4 → digit 4
-- Button 5 → confirm
+The handover does not establish a fully verified end-to-end final build. The password-locker program is explicitly described as a basic first draft rather than a fully tested final application.
 
-Example PIN: `1234`.
+## Known limitations in the available handover
 
-With GPIO pull-ups, an unpressed button reads `GPIO_PIN_SET`, and a pressed button reads `GPIO_PIN_RESET`.
+- Confirm the LCD backpack address on the physical display; latest code assumes `0x27`.
+- Verify servo PWM output and mechanical travel on PA7 / TIM3_CH2.
+- Button debouncing and waiting for release need review.
+- Ensure the Enter button submits only after exactly four digits have been entered.
+- Three-attempt lockout is described as lasting until reset.
+- Password changing is not implemented.
+- ADC is not part of this version.
+- No Bluetooth functionality is included.
 
-## Planned state machine
+## Portfolio presentation
 
-- `STATE_HOME`: waiting for user.
-- `STATE_ENTER_PIN`: accepting the PIN.
-- `STATE_UNLOCKED`: safe unlocked.
-- `STATE_LOCKED`: safe locked.
-- `STATE_ALARM`: three incorrect attempts.
+Describe this work as an **STM32-based password-protected safe-lock prototype**. It demonstrates embedded C, GPIO input handling, I2C LCD interfacing, timer PWM configuration, password logic, and hardware-software integration.
 
-The application should unlock the servo only after a correct PIN. Incorrect attempts should leave the safe locked; after three failures the alarm state should activate. Automatic relocking is planned.
+Use the available videos/photos as evidence of the actual hardware work. Do not claim that every feature or the complete end-to-end firmware was fully verified if the available evidence does not show that.
 
-## Current firmware debugging position
+## Archived status
 
-A later state-machine revision produced approximately 17 errors. The first item to inspect is whether these variables are declared at file scope in `state_machine.c`:
-
-- `current_state`
-- `pin_buffer[5]`
-- `pin_index`
-- `wrong_attempts`
-
-Other issues encountered during development:
-- Invalid include/preprocessor syntax.
-- Mismatched function declarations and implementations.
-- Missing LCD header declarations.
-- Duplicate LCD function implementations.
-- `hi2c1` not visible to the LCD driver.
-- Duplicate `main()`.
-- Missing implementations such as Bluetooth/menu functions.
-- Incorrect enum/state-machine declarations.
-
-An earlier build reached zero errors before the newer state-machine changes. The latest integrated application has not yet been confirmed to build cleanly.
-
-The handover also flags recursive state changes in the locked-state handling and blocking delays in the alarm logic for later correction.
-
-## Remaining work
-
-1. Fix compilation errors in `state_machine.c`.
-2. Verify all module function declarations and implementations.
-3. Build successfully in STM32CubeIDE.
-4. Test buzzer.
-5. Configure and test servo PWM and physical movement.
-6. Test HC-05 UART.
-7. Test admin button / EXTI.
-8. Integrate PIN validation and three-attempt alarm.
-9. Implement automatic relocking.
-10. Perform complete hardware testing.
-
-## Reconstruction and verification policy
-
-Any source code recreated from videos or notes must be labelled **reconstructed**, not original historical code. A feature is **hardware-verified** only after a successful build and repeatable test on the physical STM32 setup.
+No further development is planned. This repository preserves the design, configuration, implementation notes, and limitations of the prototype as it stands.
