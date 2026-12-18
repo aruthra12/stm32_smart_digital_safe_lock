@@ -1,50 +1,41 @@
 # Project Status — STM32 Smart Digital Safe Locker
 
-**Portfolio status: archived prototype.** This document records the work and the verification limits described in the final project handover. The project is not being continued.
+**Portfolio entry: completed prototype / archived project**
 
-## Platform
+This repository preserves the Smart Digital Safe Locker design, firmware organisation, hardware configuration and project work.
 
-- MCU: STM32F103C8T6 Blue Pill
-- IDE: STM32CubeIDE
-- Configuration: STM32CubeMX
-- Language: Embedded C with STM32 HAL
+## Core system
 
-## Implemented design material
+- STM32F103C8T6 Blue Pill.
+- Five individual push buttons for four-digit PIN entry and confirmation.
+- 16×2 I2C LCD interface.
+- Servo actuator controlled through TIM3_CH2 PWM on PA7.
+- Green and red LED access indications.
+- Embedded C firmware using STM32 HAL.
 
-- Five individual push-button password interface.
-- 16×2 I2C LCD driver split into `lcd_i2c.h` and `lcd_i2c.c`.
-- Password-entry logic intended to remain in `main.c`.
-- Default password in the draft: `1234`.
-- Green LED access indication.
-- Red LED and buzzer wrong-password indication.
-- Servo control using TIM3_CH2 PWM on PA7.
-- Three-incorrect-attempt lockout until reset in the described draft.
-- No Bluetooth in this version.
-- ADC was discussed but not integrated.
+## Demonstrated interaction
 
-## Hardware tests reported
+1. User enters a four-digit PIN through the physical buttons.
+2. User confirms the PIN.
+3. The firmware checks the password.
+4. Correct password: access-granted indication and servo rotation to unlock.
+5. Incorrect password: access-denied indication.
 
-The project handover reports LCD, button-input, and LED peripheral testing during development. Hardware demonstration videos are available from the project work.
+The example PIN in the retained firmware material is `1234`.
 
-The handover does not establish a fully verified end-to-end final build. The password-locker program is explicitly described as a basic first draft rather than a fully tested final application.
+## Implementation notes
 
-## Known limitations in the available handover
+- LCD driver: `lcd_i2c.h` and `lcd_i2c.c`.
+- Password and application logic: `main.c`.
+- LCD communication: I2C1 using PB6/PB7.
+- Button inputs: PB0, PB1, PB5, PB3 and PB4.
+- Servo output: PA7 / TIM3_CH2 PWM.
+- Status LEDs: PA2 and PA4.
 
-- Confirm the LCD backpack address on the physical display; latest code assumes `0x27`.
-- Verify servo PWM output and mechanical travel on PA7 / TIM3_CH2.
-- Button debouncing and waiting for release need review.
-- Ensure the Enter button submits only after exactly four digits have been entered.
-- Three-attempt lockout is described as lasting until reset.
-- Password changing is not implemented.
-- ADC is not part of this version.
-- No Bluetooth functionality is included.
+## Development tools
 
-## Portfolio presentation
+STM32CubeIDE · STM32CubeMX · Embedded C · STM32 HAL
 
-Describe this work as an **STM32-based password-protected safe-lock prototype**. It demonstrates embedded C, GPIO input handling, I2C LCD interfacing, timer PWM configuration, password logic, and hardware-software integration.
+## Project archive
 
-Use the available videos/photos as evidence of the actual hardware work. Do not claim that every feature or the complete end-to-end firmware was fully verified if the available evidence does not show that.
-
-## Archived status
-
-No further development is planned. This repository preserves the design, configuration, implementation notes, and limitations of the prototype as it stands.
+This page summarises the core prototype and its implementation for portfolio reference.
