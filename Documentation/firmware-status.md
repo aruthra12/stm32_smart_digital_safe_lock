@@ -1,43 +1,83 @@
-# Firmware Status
+# Firmware Status — STM32 Smart Digital Safe Locker
 
-## Controller and environment
+## Controller and development environment
 
 - MCU: STM32F103C8T6 Blue Pill
-- Firmware approach: STM32 HAL / STM32CubeIDE
-- LCD: I2C character LCD
-- Input: five-button board
+- IDE/configuration: STM32CubeIDE and STM32CubeMX
+- Firmware: STM32 HAL / Embedded C
+- LCD: 16×2 I2C LCD, address recorded as `0x4E`
+- Input: five individual push buttons
 - Actuator: servo motor
+- Wireless module: HC-05 planned
 
-## Reported working tests
+## Reported hardware tests
 
-- LCD messages were displayed, including `SMART SAFE`, `Enter PIN`, and `Press Btn 5`.
-- Button/keypad input was tested.
-- Two LEDs were reported working.
+- LCD display: tested.
+- Five-button input: tested.
+- Green LED: tested.
+- Red LED: tested.
 
-These are recorded as reported or demonstrated peripheral tests, not proof that the complete safe-lock application is finished.
+The handover describes these as four successfully tested hardware components. Buzzer, servo PWM, HC-05, and admin-button/EXTI remain unconfirmed.
 
-## Intended application flow
+## Input behaviour
 
-The integrated application was planned around these states:
+The five individual buttons are not a matrix keypad:
+- Button 1 → digit 1
+- Button 2 → digit 2
+- Button 3 → digit 3
+- Button 4 → digit 4
+- Button 5 → confirm
 
-1. `HOME`
-2. `ENTER_PIN`
-3. `UNLOCKED`
-4. `LOCKED`
-5. `ALARM`
+Example PIN: `1234`.
 
-Correct password: command the servo to rotate and unlock the safe.
+With GPIO pull-ups, an unpressed button reads `GPIO_PIN_SET`, and a pressed button reads `GPIO_PIN_RESET`.
 
-Incorrect password: keep the safe locked and show/provide an error indication.
+## Planned state machine
 
-## Known unfinished work
+- `STATE_HOME`: waiting for user.
+- `STATE_ENTER_PIN`: accepting the PIN.
+- `STATE_UNLOCKED`: safe unlocked.
+- `STATE_LOCKED`: safe locked.
+- `STATE_ALARM`: three incorrect attempts.
 
-- State-machine integration was still being debugged; compile errors were reported.
-- Complete PIN validation and state transitions need to be reconstructed and tested.
-- Servo PWM setup and actual lock movement need hardware verification.
-- Incorrect-password and alarm handling need verification.
-- A clean STM32CubeIDE build has not yet been established from the recovered project notes.
+The application should unlock the servo only after a correct PIN. Incorrect attempts should leave the safe locked; after three failures the alarm state should activate. Automatic relocking is planned.
 
-## Code reconstruction policy
+## Current firmware debugging position
 
-Do not present newly reconstructed source as the original historical source. Label it as reconstructed. Mark a feature as hardware-verified only after the source builds and the test is repeated on the physical board.
+A later state-machine revision produced approximately 17 errors. The first item to inspect is whether these variables are declared at file scope in `state_machine.c`:
+
+- `current_state`
+- `pin_buffer[5]`
+- `pin_index`
+- `wrong_attempts`
+
+Other issues encountered during development:
+- Invalid include/preprocessor syntax.
+- Mismatched function declarations and implementations.
+- Missing LCD header declarations.
+- Duplicate LCD function implementations.
+- `hi2c1` not visible to the LCD driver.
+- Duplicate `main()`.
+- Missing implementations such as Bluetooth/menu functions.
+- Incorrect enum/state-machine declarations.
+
+An earlier build reached zero errors before the newer state-machine changes. The latest integrated application has not yet been confirmed to build cleanly.
+
+The handover also flags recursive state changes in the locked-state handling and blocking delays in the alarm logic for later correction.
+
+## Remaining work
+
+1. Fix compilation errors in `state_machine.c`.
+2. Verify all module function declarations and implementations.
+3. Build successfully in STM32CubeIDE.
+4. Test buzzer.
+5. Configure and test servo PWM and physical movement.
+6. Test HC-05 UART.
+7. Test admin button / EXTI.
+8. Integrate PIN validation and three-attempt alarm.
+9. Implement automatic relocking.
+10. Perform complete hardware testing.
+
+## Reconstruction and verification policy
+
+Any source code recreated from videos or notes must be labelled **reconstructed**, not original historical code. A feature is **hardware-verified** only after a successful build and repeatable test on the physical STM32 setup.
