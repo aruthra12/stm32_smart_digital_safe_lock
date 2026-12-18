@@ -1,160 +1,135 @@
 # STM32 Smart Digital Safe Locker
 
-A password-protected electronic safe prototype built around an **STM32F103C8T6 Blue Pill**, STM32 HAL, an I2C LCD, five individual push buttons, status LEDs, a buzzer, a servo lock actuator, and a planned HC-05 Bluetooth interface.
+**Project status: archived prototype / portfolio project**
 
-## Project objective
+A password-based electronic locker prototype built around the **STM32F103C8T6 Blue Pill**, programmed in Embedded C using STM32 HAL in STM32CubeIDE, with peripheral configuration through STM32CubeMX.
 
-The system is intended to:
-- Accept a four-digit PIN through five individual push buttons.
-- Display prompts and status on a 16×2 I2C LCD.
-- Unlock the physical mechanism using a servo when the correct PIN is confirmed.
-- Provide access feedback through green/red LEDs and a buzzer.
-- Count incorrect PIN attempts and activate an alarm after three failures.
-- Support wireless communication through an HC-05 Bluetooth module.
+This repository documents the design, firmware approach, available implementation material, and hardware work completed during the project. The project is being presented as an archived prototype; no further development is required for this portfolio record.
 
-**Input clarification:** This project uses five individual push buttons, not a 4×4 matrix keypad.
+## Project overview
+
+The locker uses five individual push buttons to enter a four-digit password. The LCD provides user prompts, and a servo motor is intended to operate the physical locking mechanism after password validation. LEDs and a buzzer provide access/error feedback.
+
+- Default demonstration password: `1234`
+- Correct password: green LED indication and servo unlock command; the servo returns to the locked position after approximately three seconds in the described draft.
+- Incorrect password: red LED and buzzer indication.
+- Three incorrect attempts: lockout until the board is reset.
+- No Bluetooth module is used in this version.
+- ADC was discussed but was not incorporated into the locker functionality.
+
+**Input clarification:** The interface is five separate push buttons, not a 4×4 matrix keypad.
 
 ## Hardware and pin configuration
 
-The following is the latest pin configuration recorded in the project handover. Verify it against the actual CubeMX-generated configuration and physical wiring before treating it as a final schematic.
+The following is the final pin map recorded in the latest project handover.
 
-| Function | STM32F103C8T6 pin / interface | Configuration / notes |
+| Component / function | STM32 pin | Configuration / purpose |
 |---|---|---|
-| I2C LCD SCL | PB6 | I2C1 SCL |
-| I2C LCD SDA | PB7 | I2C1 SDA |
-| LCD address | `0x4E` | Address used in the LCD code; confirm on hardware |
-| HC-05 RX connection | PA9 | USART1 TX from STM32 |
-| HC-05 TX connection | PA10 | USART1 RX to STM32 |
-| Green LED | PA2 | GPIO output |
-| Red LED | PA3 | GPIO output |
-| Buzzer | PA4 | GPIO output |
-| Admin/reset button | PA0 | GPIO EXTI input |
-| Button 1 | PB0 | GPIO input, pull-up |
-| Button 2 | PB1 | GPIO input, pull-up |
-| Button 3 | PB2 | GPIO input, pull-up |
-| Button 4 | PB3 | GPIO input, pull-up |
-| Button 5 | PB4 | GPIO input, pull-up |
-| Servo | TIM3 PWM | Exact channel and physical pin must be verified in CubeMX |
+| Button 1 | PB0 | Input digit 1, pull-up |
+| Button 2 | PB1 | Input digit 2, pull-up |
+| Button 3 | PB5 | Input digit 3, pull-up |
+| Button 4 | PB3 | Input digit 4, pull-up |
+| Enter button | PB4 | Confirm password, pull-up |
+| Green LED | PA2 | Access granted |
+| Red LED | PA4 | Access denied |
+| Buzzer | PA5 | Wrong-password alert |
+| Servo signal | PA7 | TIM3_CH2 PWM |
+| LCD SCL | PB6 | I2C1 clock |
+| LCD SDA | PB7 | I2C1 data |
 
-The latest CubeMX notes also record PA9/PA10 as USART1 TX/RX, PA0 as GPIO_EXTI, PB0–PB4 as inputs, and PA2–PA4 as outputs. CubeMX's actual generated configuration is the final authority.
+### Peripheral configuration recorded
 
-## Button interface and PIN
+**I2C1 LCD**
+- I2C1 on PB6/PB7.
+- 16×2 I2C LCD.
+- Address used in the latest LCD driver: `0x27` (the driver shifts this address for HAL transmission).
+- Confirm the backpack address if reproducing the circuit.
 
-The five buttons are mapped as follows:
+**TIM3 servo PWM**
+- Timer: TIM3, channel 2, output PA7.
+- PWM generation channel 2, PWM mode 1, high polarity.
+- Prescaler: 71.
+- Counter period: 19999.
+- Pulse initially set to 1500.
+- External Clock Mode 1 should be disabled.
+- The documented 1 µs timer tick and 20 ms period assume a 72 MHz timer clock.
 
-| Physical button | Function |
-|---|---|
-| 1 | Enter digit 1 |
-| 2 | Enter digit 2 |
-| 3 | Enter digit 3 |
-| 4 | Enter digit 4 |
-| 5 | Confirm the PIN |
+Approximate pulse mapping used in the project:
+- 1000 µs: one end of travel.
+- 1500 µs: centre.
+- 2000 µs: opposite end of travel.
 
-The example demonstration PIN is `1234`.
+Actual servo positions depend on the motor and may require calibration.
 
-The button inputs use internal pull-ups:
-- Not pressed: `GPIO_PIN_SET`
-- Pressed: `GPIO_PIN_RESET`
+## Firmware structure
 
-The keypad driver returns values 1–5; 0 indicates that no button is pressed.
+The intended project kept password logic in `main.c` and used a separate LCD driver:
 
-## Intended operating sequence
+```text
+Core/
+├── Inc/
+│   ├── main.h
+│   └── lcd_i2c.h
+└── Src/
+    ├── main.c
+    └── lcd_i2c.c
+```
 
-1. Power on; LCD displays the home prompt (for example, `SMART SAFE` / `Press Btn 5`).
-2. Enter four digits using buttons 1–4.
-3. Press button 5 to confirm.
-4. Correct PIN: indicate access granted, command the servo to unlock, and provide a confirmation beep.
-5. Incorrect PIN: keep the servo locked, indicate the error, and increment the failed-attempt counter.
-6. After three incorrect attempts: enter the alarm state; keep the safe locked and activate the red LED/buzzer. Bluetooth alerting is part of the intended design but remains unverified.
-7. Automatic relocking after a chosen timeout is planned.
+The LCD header declares:
+- `lcd_init()`
+- `lcd_send_cmd()`
+- `lcd_send_data()`
+- `lcd_send_string()`
+- `lcd_put_cur()`
+- `lcd_clear()`
 
-## Firmware architecture
+The LCD implementation uses `HAL_I2C_Master_Transmit()` and a typical PCF8574 I2C backpack interface.
 
-Development environment:
-- STM32CubeIDE / STM32CubeMX
-- STM32F103C8T6
-- STM32 HAL
-- Embedded C
+The password logic uses a password string, an entered-character buffer, an input index, and an incorrect-attempt counter. The code was assembled as a beginner-friendly implementation rather than a large multi-module architecture.
 
-Planned modules:
+## User interaction
 
-| Module | Responsibility |
-|---|---|
-| `lcd.c/.h` | I2C LCD driver and display functions |
-| `keypad.c/.h` | Five-button input |
-| `led.c/.h` | Green/red LED control |
-| `buzzer.c/.h` | Audio feedback |
-| `motor.c/.h` | Servo PWM / lock control |
-| `password.c/.h` | PIN validation |
-| `bluetooth.c/.h` | HC-05 UART communication |
-| `menu.c/.h` | Menu functions |
-| `state_machine.c/.h` | Application states and transitions |
-| `main.c/.h` | HAL initialisation and main application entry |
+1. LCD initializes and displays the password prompt.
+2. User enters four digits using buttons 1–4.
+3. User presses button 5 (PB4) to submit.
+4. Correct PIN: green LED indication and servo unlock command.
+5. After approximately three seconds, the servo is commanded back to its locked position.
+6. Incorrect PIN: red LED and buzzer indication; the attempt counter increments.
+7. Three incorrect attempts: the draft enters a lockout condition until reset.
 
-Header files contain declarations and shared definitions; source files contain implementations. Keep each function implemented in one source file only (for example, do not implement an LCD function in both `main.c` and `lcd.c`).
+## Work completed and evidence status
 
-### State machine
+The project handover records the following work:
+- STM32F103C8T6 selected as the controller.
+- CubeMX GPIO, I2C1, and TIM3 PWM configuration discussed and documented.
+- LCD driver header and source files written.
+- Password-entry logic and main-loop implementation provided.
+- Servo PWM configuration corrections documented.
+- LCD, button input, and LED peripheral testing reported during development.
+- Hardware demonstrations and development recordings are available from the project work.
 
-The planned states are:
-- `STATE_HOME`
-- `STATE_ENTER_PIN`
-- `STATE_UNLOCKED`
-- `STATE_LOCKED`
-- `STATE_ALARM`
+**Verification note:** The handover explicitly describes the assembled program as a basic first draft, not a fully verified final build. It identifies remaining checks for exact LCD address, servo PWM output/position, button debouncing and four-digit buffer validation. Therefore this repository presents the project as an archived working prototype and documents the available evidence without claiming every end-to-end test passed.
 
-The state machine tracks the current state, PIN buffer/index, and incorrect-attempt count.
+## Electrical notes
 
-## Development progress
-
-### Reported tested
-- [x] I2C LCD display
-- [x] Five individual push buttons / PIN input
-- [x] Green LED
-- [x] Red LED
-
-### Not yet confirmed / in progress
-- [ ] Buzzer
-- [ ] Servo PWM and physical lock movement
-- [ ] HC-05 UART communication
-- [ ] Admin button / EXTI
-- [ ] Complete integrated PIN/state-machine behaviour
-- [ ] Three-attempt alarm behaviour
-- [ ] Automatic relocking
-- [ ] Clean build of the latest integrated firmware
-
-The LCD prompts observed in the demonstrations include `SMART SAFE`, `Enter PIN`, and `Press Btn 5`.
-
-## Debugging notes
-
-The development history includes mismatched declarations/implementations, missing header declarations, duplicate function definitions, an inaccessible `hi2c1` handle in the LCD driver, duplicate `main()` functions, missing module implementations, and an undeclared `pin_index`.
-
-An earlier build reached zero errors, but a later state-machine revision introduced approximately 17 errors. The first check is that `current_state`, `pin_buffer`, `pin_index`, and `wrong_attempts` are declared at file scope in `state_machine.c`. The handover also identifies recursive state changes in the locked-state logic and blocking delays in the alarm logic as issues to revisit.
-
-## Safety and electrical notes
-
-- Power the servo from a suitable regulated external supply; do not power it from the Blue Pill 3.3 V output.
+- Use a suitable external regulated supply for the servo; do not power it from an STM32 GPIO or the Blue Pill 3.3 V output.
 - Connect the servo supply ground to STM32 GND.
-- Check HC-05 RX logic-level requirements; use suitable level shifting/division where required.
-- Use appropriate current-limiting resistors for LEDs.
-- Confirm LCD backpack voltage compatibility and avoid connecting supplies without checking voltage and grounding.
+- Use suitable current-limiting resistors for LEDs.
+- Verify the LCD backpack voltage and I2C logic compatibility.
+- Check wiring and supply voltages before reconnecting the hardware.
 
-## Verification policy
+## Tools and technologies
 
-This repository distinguishes:
-- **Demonstrated:** visible in recorded hardware videos.
-- **Reconstructed:** source code recreated from project notes and demonstrations.
-- **Hardware-verified:** successfully built and tested on the physical board.
-
-Do not label reconstructed code as the original historical source. Mark a feature hardware-verified only after its test is repeated successfully.
-
-## Recommended next steps
-
-1. Fix the latest `state_machine.c` compilation errors.
-2. Check module declarations, implementations, and function names.
-3. Obtain a clean STM32CubeIDE build.
-4. Test buzzer, servo PWM, HC-05 UART, and admin EXTI independently.
-5. Integrate PIN validation, wrong-attempt handling, alarm, and automatic relocking.
-6. Run full correct-PIN and incorrect-PIN hardware tests.
+- STM32F103C8T6 Blue Pill
+- Embedded C
+- STM32 HAL
+- STM32CubeIDE
+- STM32CubeMX
+- GPIO and active-low push-button inputs
+- I2C communication
+- TIM3 PWM
+- LCD interfacing
+- Basic password validation and embedded control logic
 
 ## Author
 
