@@ -13,6 +13,7 @@ static void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_TIM3_Init(void);
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef *tim);
 static void show_prompt(void);
 static void check_key(GPIO_TypeDef *port,uint16_t pin,char digit);
 static void submit_pin(void);
