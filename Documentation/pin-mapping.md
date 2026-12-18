@@ -1,30 +1,55 @@
-# Pin Mapping — STM32 Smart Digital Safe Lock
+# Pin Mapping — STM32 Smart Digital Safe Locker
 
-> **Status: provisional.** This records the later simplified design notes. Check every connection against the actual breadboard and video before wiring or treating this as a verified schematic.
+> **Status: recorded from the latest project handover; verify against the actual CubeMX configuration and physical wiring before treating this as a final schematic.**
 
-| Function | STM32F103C8T6 pin | Notes |
+| Function | STM32F103C8T6 pin | Configuration / notes |
 |---|---|---|
-| I2C LCD SCL | PB6 | I2C interface |
-| I2C LCD SDA | PB7 | I2C interface |
-| LCD address | `0x4E` | Address noted in the project setup; confirm with the actual module |
-| Button input 1 | PB0 | Five-button input board |
-| Button input 2 | PB1 | Five-button input board |
-| Button input 3 | PB5 | Five-button input board |
-| Button input 4 | PB3 | Five-button input board |
-| Button input 5 | PB4 | Five-button input board |
-| Servo PWM | PB8 | Planned TIM3 PWM output; confirm the timer channel/alternate-function configuration |
-| Status LED 1 | PA2 | Simplified version |
-| Status LED 2 | PA4 | Simplified version |
-| Buzzer | PA5 | Simplified version |
+| I2C LCD SCL | PB6 | I2C1 SCL |
+| I2C LCD SDA | PB7 | I2C1 SDA |
+| LCD address | `0x4E` | Used in the LCD code; confirm on the module |
+| HC-05 RX connection | PA9 | STM32 USART1 TX |
+| HC-05 TX connection | PA10 | STM32 USART1 RX |
+| Green LED | PA2 | GPIO output |
+| Red LED | PA3 | GPIO output |
+| Buzzer | PA4 | GPIO output |
+| Admin/reset button | PA0 | GPIO EXTI input |
+| Button 1 | PB0 | GPIO input, pull-up |
+| Button 2 | PB1 | GPIO input, pull-up |
+| Button 3 | PB2 | GPIO input, pull-up |
+| Button 4 | PB3 | GPIO input, pull-up |
+| Button 5 | PB4 | GPIO input, pull-up |
+| Servo | TIM3 PWM | Exact channel and physical pin must be checked in CubeMX |
 
-## Important revision note
+## Button electrical logic
 
-An earlier design draft used different assignments and considered an HC-05 Bluetooth module. The later simplified design removed Bluetooth and changed the pin plan. Do not combine pin assignments from the two iterations.
+The five push buttons use internal pull-ups:
+- Not pressed reads `GPIO_PIN_SET`.
+- Pressed reads `GPIO_PIN_RESET`.
 
-## Still required
+Button mapping:
+1. Button 1 enters digit 1.
+2. Button 2 enters digit 2.
+3. Button 3 enters digit 3.
+4. Button 4 enters digit 4.
+5. Button 5 confirms the PIN.
 
-- Confirm LCD backpack wiring and address on the physical module.
-- Confirm which physical button maps to each GPIO.
-- Confirm the exact TIM3 channel and PWM configuration for the servo.
-- Confirm power and common-ground arrangements from the actual hardware setup.
-- Update this document after checking the videos or a clear wiring photo.
+The example PIN is `1234`. The keypad driver returns 1–5, or 0 when no button is pressed.
+
+## CubeMX notes from the handover
+
+- PA9 configured as USART1_TX.
+- PA10 configured as USART1_RX.
+- PA0 configured as GPIO_EXTI.
+- PB0–PB4 configured as GPIO inputs.
+- PA2–PA4 configured as GPIO outputs.
+
+Use the actual generated CubeMX configuration as the final authority.
+
+## Verification still required
+
+- Confirm LCD backpack wiring and I2C address.
+- Confirm each physical button's GPIO mapping.
+- Confirm TIM3 PWM channel and corresponding pin for the servo.
+- Confirm servo supply and common-ground arrangement.
+- Confirm HC-05 wiring and logic-level compatibility.
+- Update this document if the physical setup differs.
