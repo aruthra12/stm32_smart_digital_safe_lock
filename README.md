@@ -59,6 +59,18 @@ The input is five individual push buttons, not a matrix keypad.
 
 The demonstration password in the firmware material is `1234`.
 
+## Source code
+
+The reconstructed firmware source is included in the repository:
+
+- [Application firmware](Core/Src/main.c)
+- [Application header and pin definitions](Core/Inc/main.h)
+- [I2C LCD driver](Core/Src/lcd_i2c.c)
+- [I2C LCD driver header](Core/Inc/lcd_i2c.h)
+- [STM32CubeIDE setup guide](STM32CubeIDE-Import.md)
+
+The source was recreated from the recorded pin map and project handover notes after the original laptop files became unavailable. It is a source reconstruction, not a recovered copy of the original project, and has not been compiled against the exact CubeIDE/HAL installation or re-tested on the hardware.
+
 ## Firmware and peripheral configuration
 
 **Development environment:** STM32CubeIDE, STM32CubeMX, Embedded C and STM32 HAL.
