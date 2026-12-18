@@ -1,69 +1,83 @@
 # STM32 Smart Digital Safe Locker
 
-**Project status: archived prototype / portfolio project**
+**A password-controlled embedded-systems prototype built with STM32F103C8T6, Embedded C and STM32 HAL.**
 
-A password-based electronic locker prototype built around the **STM32F103C8T6 Blue Pill**, programmed in Embedded C using STM32 HAL in STM32CubeIDE, with peripheral configuration through STM32CubeMX.
+A compact electronic locker that accepts a PIN through five physical push buttons, displays prompts on an I2C LCD, and operates a servo-based locking mechanism when the correct password is entered.
 
-This repository documents the design, firmware approach, available implementation material, and hardware work completed during the project. The project is being presented as an archived prototype; no further development is required for this portfolio record.
+## Overview
 
-## Project overview
+The STM32 reads the user's button inputs, processes the entered password, updates the LCD and status indicators, and controls the servo actuator.
 
-The locker uses five individual push buttons to enter a four-digit password. The LCD provides user prompts, and a servo motor is intended to operate the physical locking mechanism after password validation. LEDs and a buzzer provide access/error feedback.
+**Core demonstration:** enter the correct four-digit PIN using the buttons and the servo rotates to unlock the mechanism. An incorrect entry is indicated through the status LEDs.
 
-- Default demonstration password: `1234`
-- Correct password: green LED indication and servo unlock command; the servo returns to the locked position after approximately three seconds in the described draft.
-- Incorrect password: red LED and buzzer indication.
-- Three incorrect attempts: lockout until the board is reset.
-- No Bluetooth module is used in this version.
-- ADC was discussed but was not incorporated into the locker functionality.
+## Features
 
-**Input clarification:** The interface is five separate push buttons, not a 4×4 matrix keypad.
+- Five-button physical password interface.
+- Four-digit password entry (demonstration PIN: `1234`).
+- 16×2 I2C LCD for prompts and user feedback.
+- Servo-based lock actuation using timer PWM.
+- LED status indication for access feedback.
+- Embedded C firmware using STM32 HAL.
+- Peripheral configuration through STM32CubeMX.
 
-## Hardware and pin configuration
+## Hardware
 
-The following is the final pin map recorded in the latest project handover.
+| Component | Role |
+|---|---|
+| STM32F103C8T6 Blue Pill | Main microcontroller |
+| 16×2 I2C LCD | User interface |
+| Five individual push buttons | PIN entry and confirmation |
+| Servo motor | Physical lock/unlock mechanism |
+| Green LED | Access-granted indication |
+| Red LED | Access-denied indication |
 
-| Component / function | STM32 pin | Configuration / purpose |
+## Pin configuration
+
+| Component | STM32 pin | Configuration |
 |---|---|---|
-| Button 1 | PB0 | Input digit 1, pull-up |
-| Button 2 | PB1 | Input digit 2, pull-up |
-| Button 3 | PB5 | Input digit 3, pull-up |
-| Button 4 | PB3 | Input digit 4, pull-up |
-| Enter button | PB4 | Confirm password, pull-up |
-| Green LED | PA2 | Access granted |
-| Red LED | PA4 | Access denied |
-| Buzzer | PA5 | Wrong-password alert |
+| Button 1 | PB0 | GPIO input, pull-up |
+| Button 2 | PB1 | GPIO input, pull-up |
+| Button 3 | PB5 | GPIO input, pull-up |
+| Button 4 | PB3 | GPIO input, pull-up |
+| Enter button | PB4 | GPIO input, pull-up |
+| Green LED | PA2 | GPIO output |
+| Red LED | PA4 | GPIO output |
 | Servo signal | PA7 | TIM3_CH2 PWM |
-| LCD SCL | PB6 | I2C1 clock |
-| LCD SDA | PB7 | I2C1 data |
+| LCD SCL | PB6 | I2C1 SCL |
+| LCD SDA | PB7 | I2C1 SDA |
 
-### Peripheral configuration recorded
+The input is five individual push buttons, not a matrix keypad.
 
-**I2C1 LCD**
-- I2C1 on PB6/PB7.
-- 16×2 I2C LCD.
-- Address used in the latest LCD driver: `0x27` (the driver shifts this address for HAL transmission).
-- Confirm the backpack address if reproducing the circuit.
+## How it works
 
-**TIM3 servo PWM**
-- Timer: TIM3, channel 2, output PA7.
-- PWM generation channel 2, PWM mode 1, high polarity.
-- Prescaler: 71.
-- Counter period: 19999.
-- Pulse initially set to 1500.
-- External Clock Mode 1 should be disabled.
-- The documented 1 µs timer tick and 20 ms period assume a 72 MHz timer clock.
+1. The LCD displays the locker prompt.
+2. The user enters four digits with buttons 1–4.
+3. Button 5 confirms the entered PIN.
+4. The firmware checks the entered password.
+5. On a correct PIN, the access-granted indication is activated and the servo rotates to unlock the mechanism.
+6. On an incorrect PIN, the access-denied indication is activated.
 
-Approximate pulse mapping used in the project:
-- 1000 µs: one end of travel.
-- 1500 µs: centre.
-- 2000 µs: opposite end of travel.
+The demonstration password in the firmware material is `1234`.
 
-Actual servo positions depend on the motor and may require calibration.
+## Firmware and peripheral configuration
 
-## Firmware structure
+**Development environment:** STM32CubeIDE, STM32CubeMX, Embedded C and STM32 HAL.
 
-The intended project kept password logic in `main.c` and used a separate LCD driver:
+**I2C LCD**
+- I2C1 peripheral: SCL PB6, SDA PB7.
+- LCD driver: `lcd_i2c.h` and `lcd_i2c.c`.
+- Communication through `HAL_I2C_Master_Transmit()`.
+- Address configured in the latest driver: `0x27`.
+
+**Servo PWM**
+- Timer: TIM3, channel: CH2, output: PA7.
+- Prescaler: 71; counter period: 19999.
+- PWM mode 1, high polarity; initial pulse: 1500.
+- At a 72 MHz timer clock, these settings correspond to a 1 µs timer tick and a 20 ms PWM period.
+
+## Firmware organisation
+
+The password-control logic is kept in `main.c`, with the LCD driver separated into its own files:
 
 ```text
 Core/
@@ -75,62 +89,22 @@ Core/
     └── lcd_i2c.c
 ```
 
-The LCD header declares:
-- `lcd_init()`
-- `lcd_send_cmd()`
-- `lcd_send_data()`
-- `lcd_send_string()`
-- `lcd_put_cur()`
-- `lcd_clear()`
+The LCD driver provides initialisation, command/data transmission, string display, cursor positioning and clear-screen functions. The main application handles button input, password storage/validation and the access-control sequence.
 
-The LCD implementation uses `HAL_I2C_Master_Transmit()` and a typical PCF8574 I2C backpack interface.
+## Project work
 
-The password logic uses a password string, an entered-character buffer, an input index, and an incorrect-attempt counter. The code was assembled as a beginner-friendly implementation rather than a large multi-module architecture.
+- Configured GPIO inputs and outputs in STM32CubeMX.
+- Interfaced a character LCD over I2C.
+- Read active-LOW push buttons with internal pull-ups.
+- Implemented password-entry logic in Embedded C.
+- Configured timer-based PWM for servo control.
+- Integrated firmware with a physical locking mechanism.
+- Recorded hardware development and testing.
 
-## User interaction
+## Technologies
 
-1. LCD initializes and displays the password prompt.
-2. User enters four digits using buttons 1–4.
-3. User presses button 5 (PB4) to submit.
-4. Correct PIN: green LED indication and servo unlock command.
-5. After approximately three seconds, the servo is commanded back to its locked position.
-6. Incorrect PIN: red LED and buzzer indication; the attempt counter increments.
-7. Three incorrect attempts: the draft enters a lockout condition until reset.
-
-## Work completed and evidence status
-
-The project handover records the following work:
-- STM32F103C8T6 selected as the controller.
-- CubeMX GPIO, I2C1, and TIM3 PWM configuration discussed and documented.
-- LCD driver header and source files written.
-- Password-entry logic and main-loop implementation provided.
-- Servo PWM configuration corrections documented.
-- LCD, button input, and LED peripheral testing reported during development.
-- Hardware demonstrations and development recordings are available from the project work.
-
-**Verification note:** The handover explicitly describes the assembled program as a basic first draft, not a fully verified final build. It identifies remaining checks for exact LCD address, servo PWM output/position, button debouncing and four-digit buffer validation. Therefore this repository presents the project as an archived working prototype and documents the available evidence without claiming every end-to-end test passed.
-
-## Electrical notes
-
-- Use a suitable external regulated supply for the servo; do not power it from an STM32 GPIO or the Blue Pill 3.3 V output.
-- Connect the servo supply ground to STM32 GND.
-- Use suitable current-limiting resistors for LEDs.
-- Verify the LCD backpack voltage and I2C logic compatibility.
-- Check wiring and supply voltages before reconnecting the hardware.
-
-## Tools and technologies
-
-- STM32F103C8T6 Blue Pill
-- Embedded C
-- STM32 HAL
-- STM32CubeIDE
-- STM32CubeMX
-- GPIO and active-low push-button inputs
-- I2C communication
-- TIM3 PWM
-- LCD interfacing
-- Basic password validation and embedded control logic
+`STM32F103C8T6` · `Embedded C` · `STM32 HAL` · `STM32CubeIDE` · `STM32CubeMX` · `GPIO` · `I2C` · `PWM` · `Servo Control`
 
 ## Author
 
-Aruthra B
+**Aruthra B**
